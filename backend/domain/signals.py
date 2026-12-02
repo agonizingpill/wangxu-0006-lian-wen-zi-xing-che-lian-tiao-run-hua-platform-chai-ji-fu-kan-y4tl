@@ -20,9 +20,11 @@ class TorqueSignal(BaseModel):
 
 
 def check_conditions(setting, trace):
-    if abs(trace.rpm - setting["target_rpm"]) > setting["target_rpm"] * RPM_FRACTION:
+    rpm = trace["rpm"] if isinstance(trace, dict) else trace.rpm
+    tension = trace["tension_n"] if isinstance(trace, dict) else trace.tension_n
+    if abs(rpm - setting["target_rpm"]) > setting["target_rpm"] * RPM_FRACTION:
         raise DomainError(409, "RPM is outside the fixture reference band")
-    if not setting["tension_low_n"] <= trace.tension_n <= setting["tension_high_n"]:
+    if not setting["tension_low_n"] <= tension <= setting["tension_high_n"]:
         raise DomainError(409, "Chain tension is outside the fixture reference band")
 
 

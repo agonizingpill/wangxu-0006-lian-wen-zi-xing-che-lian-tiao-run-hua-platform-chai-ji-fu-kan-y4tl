@@ -69,4 +69,14 @@ def dossier(conn, code):
     run = run_record(conn, code)
     record = conn.execute("SELECT * FROM bench_teardowns WHERE run_code=%s", (code,)).fetchone()
     pack = conn.execute("SELECT * FROM sealed_run_packets WHERE run_code=%s", (code,)).fetchone()
-    return {"run": code, "lubricant_batch": run["lubricant_batch"], "phase": run["phase"], "teardown": record, "packet": pack}
+    finding = conn.execute("SELECT profile_no, profile_digest FROM torque_findings WHERE run_code=%s", (code,)).fetchone()
+    profile = conn.execute(
+        "SELECT profile_no FROM reference_profiles WHERE id=%s", (run["profile_id"],),
+    ).fetchone()
+    profile_no = finding["profile_no"] if finding else profile["profile_no"] if profile else None
+    return {
+        "run": code, "lubricant_batch": run["lubricant_batch"], "phase": run["phase"],
+        "profile_no": profile_no,
+        "profile_digest": finding["profile_digest"] if finding else None,
+        "teardown": record, "packet": pack,
+    }

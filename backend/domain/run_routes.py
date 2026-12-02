@@ -20,9 +20,13 @@ def recent_runs(phase: Phase | None = None, limit: int = Query(30, ge=1, le=100)
     with transaction() as conn:
         return {"runs": conn.execute(
             """
-            SELECT code,bench_code,revision,lubricant_batch,phase,job_id,recorded_at
-            FROM torque_runs WHERE (%s::text IS NULL OR phase=%s)
-            ORDER BY recorded_at DESC,code LIMIT %s
+            SELECT r.code,r.bench_code,r.revision,r.lubricant_batch,r.phase,r.job_id,r.recorded_at,
+                   r.profile_id,p.profile_no,f.profile_no AS graded_profile_no
+            FROM torque_runs r
+            LEFT JOIN reference_profiles p ON p.id=r.profile_id
+            LEFT JOIN torque_findings f ON f.run_code=r.code
+            WHERE (%s::text IS NULL OR r.phase=%s)
+            ORDER BY r.recorded_at DESC,r.code LIMIT %s
             """,
             (phase, phase, limit),
         ).fetchall()}
@@ -32,5 +36,9 @@ def recent_runs(phase: Phase | None = None, limit: int = Query(30, ge=1, le=100)
 def run_detail(code: str, _actor=Depends(allow())):
     with transaction() as conn:
         observed = run_record(conn, code)
+        profile = conn.execute(
+            "SELECT profile_no, status, activated_at FROM reference_profiles WHERE id=%s",
+            (observed["profile_id"],),
+        ).fetchone()
         finding = conn.execute("SELECT * FROM torque_findings WHERE run_code=%s", (code,)).fetchone()
-        return {"measurement": observed, "novelty": finding}
+        return {"measurement": observed, "profile": profile, "novelty": finding}
